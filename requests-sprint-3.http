@@ -1,0 +1,133 @@
+### Sprint 3 tests – run with the REST Client extension in VS Code (API on port 3000)
+### Run database/sprint-3.sql first. To run them all again, reset the database
+### (re-import the export, then run sprint-2.sql, sprint-2-refactor.sql and sprint-3.sql).
+
+### ---------- SEARCH FOR TUTORS ----------
+
+### 1. Languages for the drop-down list – expect 200 and 12 languages, A to Z
+GET http://localhost:3000/api/languages
+
+### 2. Korean, no other filters – expect 200 and 5 tutors, cheapest first (£13, £17, £20, £27, £34)
+GET http://localhost:3000/api/tutors?languageId=2
+
+### 3. Korean at C1 – expect 200 and only Hyun-woo Choi (the only one who teaches up to C2)
+GET http://localhost:3000/api/tutors?languageId=2&level=C1
+
+### 4. Korean at B2 – expect 200 and 4 tutors (Seo-yeon Kim only teaches up to B1)
+GET http://localhost:3000/api/tutors?languageId=2&level=B2
+
+### 5. Korean up to £20 – expect 200 and 3 tutors (£13, £17, £20 – the maximum is included)
+GET http://localhost:3000/api/tutors?languageId=2&maxPrice=20
+
+### 6. Korean from £20 to £30 – expect 200 and 2 tutors (£20, £27)
+GET http://localhost:3000/api/tutors?languageId=2&minPrice=20&maxPrice=30
+
+### 7. Korean, B1, £12.50 to £25 – expect 200 and 3 tutors (£13, £17, £20)
+GET http://localhost:3000/api/tutors?languageId=2&level=B1&minPrice=12.50&maxPrice=25
+
+### 8. Korean, page 2 with 2 on each page – expect 200, totalPages 3, and the £20 and £27 tutors
+GET http://localhost:3000/api/tutors?languageId=2&page=2&limit=2
+
+### 9. Turkish at A1 – expect 200 and an empty list (the only approved Turkish tutor teaches B1 only)
+GET http://localhost:3000/api/tutors?languageId=11&level=A1
+
+### 10. No language – expect 400
+GET http://localhost:3000/api/tutors
+
+### 11. Language ID is not a number – expect 400
+GET http://localhost:3000/api/tutors?languageId=korean
+
+### 12. Language that does not exist – expect 404
+GET http://localhost:3000/api/tutors?languageId=99
+
+### 13. Level that does not exist – expect 400
+GET http://localhost:3000/api/tutors?languageId=2&level=D1
+
+### 14. Negative price – expect 400
+GET http://localhost:3000/api/tutors?languageId=2&minPrice=-5
+
+### 15. Price is not a number – expect 400
+GET http://localhost:3000/api/tutors?languageId=2&maxPrice=twenty
+
+### 16. Minimum price higher than the maximum – expect 400
+GET http://localhost:3000/api/tutors?languageId=2&minPrice=30&maxPrice=20
+
+### 17. More than 50 on a page – expect 400
+GET http://localhost:3000/api/tutors?languageId=2&limit=100
+
+### ---------- CANCEL A LESSON ----------
+
+### 18. Cancel learner 61's lesson on 11 January – expect 200 and status Cancelled
+PATCH http://localhost:3000/api/learners/61/lessons/4482
+Content-Type: application/json
+
+{ "status": "Cancelled" }
+
+### 19. Cancel the same lesson again – expect 409 (already cancelled)
+PATCH http://localhost:3000/api/learners/61/lessons/4482
+Content-Type: application/json
+
+{ "status": "Cancelled" }
+
+### 20. Upcoming lessons – expect 200, and the 11 January lesson is not in the list any more
+GET http://localhost:3000/api/learners/61/lessons/upcoming?limit=20
+
+### 21. Book the same time again – expect 201 (a cancelled lesson does not block the time)
+POST http://localhost:3000/api/learners/61/lessons
+Content-Type: application/json
+
+{ "tutorId": 6, "languageId": 1, "level": "C1", "startTime": "2027-01-11T09:00:00Z", "durationMinutes": 30 }
+
+### 22. Cancel a rescheduled lesson (18 January) – expect 200
+PATCH http://localhost:3000/api/learners/61/lessons/4534
+Content-Type: application/json
+
+{ "status": "Cancelled" }
+
+### 23. Lesson on 3 December, which has already happened – expect 409
+PATCH http://localhost:3000/api/learners/61/lessons/4129
+Content-Type: application/json
+
+{ "status": "Cancelled" }
+
+### 24. Completed lesson on 12 October – expect 409
+PATCH http://localhost:3000/api/learners/61/lessons/3323
+Content-Type: application/json
+
+{ "status": "Cancelled" }
+
+### 25. Another learner's lesson – expect 404 (learner 62 cannot cancel learner 61's lesson)
+PATCH http://localhost:3000/api/learners/62/lessons/4575
+Content-Type: application/json
+
+{ "status": "Cancelled" }
+
+### 26. Lesson that does not exist – expect 404
+PATCH http://localhost:3000/api/learners/61/lessons/999999
+Content-Type: application/json
+
+{ "status": "Cancelled" }
+
+### 27. Any other status – expect 400
+PATCH http://localhost:3000/api/learners/61/lessons/4575
+Content-Type: application/json
+
+{ "status": "Completed" }
+
+### 28. No status – expect 400
+PATCH http://localhost:3000/api/learners/61/lessons/4575
+Content-Type: application/json
+
+{}
+
+### 29. Lesson ID is not a number – expect 400
+PATCH http://localhost:3000/api/learners/61/lessons/abc
+Content-Type: application/json
+
+{ "status": "Cancelled" }
+
+### 30. User 1 is a tutor, not a learner – expect 404
+PATCH http://localhost:3000/api/learners/1/lessons/4575
+Content-Type: application/json
+
+{ "status": "Cancelled" }

@@ -44,6 +44,24 @@ export const readLesson = async (lessonId) => {
   return rows[0];
 };
 
+export const readLearnerLesson = async (lessonId, learnerId) => {
+  const sql = `${SELECT_LESSONS} WHERE Lessons.LessonID = ? AND Lessons.LessonLearnerID = ?`;
+  const [rows] = await database.query(sql, [lessonId, learnerId]);
+  return rows[0];
+};
+
+// Only a confirmed or rescheduled lesson that has not started can be cancelled.
+// Returns true if the lesson was cancelled.
+export const cancelUpcomingLesson = async (lessonId, learnerId) => {
+  const sql = `
+    UPDATE Lessons SET LessonStatus = 'Cancelled'
+    WHERE LessonID = ? AND LessonLearnerID = ?
+      AND ${ACTIVE}
+      AND LessonStartTime > UTC_TIMESTAMP()`;
+  const [result] = await database.query(sql, [lessonId, learnerId]);
+  return result.affectedRows === 1;
+};
+
 // Two lessons overlap if each one starts before the other one ends.
 export const countClashingLessons = async (connection, booking) => {
   const sql = `

@@ -26,3 +26,24 @@ export const toStartTime = (value) => {
 };
 
 export const addMinutes = (date, minutes) => new Date(date.getTime() + minutes * 60 * 1000);
+
+// A price in pounds, e.g. 20 or 12.50. Returns the number, or null if it is not a price.
+export const toPrice = (value) => {
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(String(value))) return null;
+  return Number(value);
+};
+
+// ?page= and ?limit= for any list that is split into pages (NFR4: at most 50 on a page).
+const DEFAULT_LIMIT = 10;
+const MAX_LIMIT = 50;
+
+export const validatePaging = (query) => {
+  const page = query.page === undefined ? 1 : toWholeNumber(query.page);
+  if (page === null) return { error: 'page must be a whole number of 1 or more.' };
+
+  const limit = query.limit === undefined ? DEFAULT_LIMIT : toWholeNumber(query.limit);
+  if (limit === null || limit > MAX_LIMIT) {
+    return { error: `limit must be a whole number from 1 to ${MAX_LIMIT}.` };
+  }
+  return { page, limit };
+};

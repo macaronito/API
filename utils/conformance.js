@@ -38,3 +38,19 @@ export const conformTutor = (tutor, languages) => ({
     name: language.LanguageName,
   })),
 });
+
+export const conformLanguage = (language) => ({
+  languageId: language.LanguageID,
+  name: language.LanguageName,
+});
+
+// Only what a learner needs to choose a tutor (NFR10): name, language, levels and price.
+export const conformSearchResult = (record) => ({
+  tutorId: record.UserID,
+  firstName: record.UserFirstName,
+  lastName: record.UserLastName,
+  pricePerHour: Number(record.UserPricePerHour),
+  language: { languageId: record.LanguageID, name: record.LanguageName },
+  lowestLevel: record.TutorLanguageLowestLevel,
+  highestLevel: record.TutorLanguageHighestLevel,
+});

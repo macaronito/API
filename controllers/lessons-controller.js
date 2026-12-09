@@ -1,5 +1,11 @@
 import database from '../database.js';
-import { LEVELS, DURATIONS, toWholeNumber, toStartTime } from '../utils/validation.js';
+import {
+  LEVELS,
+  DURATIONS,
+  toWholeNumber,
+  toStartTime,
+  validatePaging,
+} from '../utils/validation.js';
 import { conformLesson } from '../utils/conformance.js';
 import { readLearner, readApprovedTutor, lockUsers } from '../models/users-model.js';
 import { tutorTeachesLanguage } from '../models/tutors-model.js';
@@ -7,25 +13,13 @@ import {
   countUpcomingLessons,
   readUpcomingLessons,
   readLesson,
+  readLearnerLesson,
   countClashingLessons,
   insertLesson,
+  cancelUpcomingLesson,
 } from '../models/lessons-model.js';
 
-const DEFAULT_LIMIT = 10;
-const MAX_LIMIT = 50;
-
 // ---------- VALIDATION ----------
-
-const validatePaging = (query) => {
-  const page = query.page === undefined ? 1 : toWholeNumber(query.page);
-  if (page === null) return { error: 'page must be a whole number of 1 or more.' };
-
-  const limit = query.limit === undefined ? DEFAULT_LIMIT : toWholeNumber(query.limit);
-  if (limit === null || limit > MAX_LIMIT) {
-    return { error: `limit must be a whole number from 1 to ${MAX_LIMIT}.` };
-  }
-  return { page, limit };
-};
 
 const validateBooking = (body = {}) => {
   const tutorId = toWholeNumber(body.tutorId);
@@ -132,5 +126,55 @@ export const bookLesson = async (req, res) => {
     return res.status(500).json({ message: 'Could not book the lesson. Please try again later.' });
   } finally {
     if (connection) connection.release();
+  }
+};
+
+// Learners can only change a lesson's status to Cancelled for now (Sprint 3).
+// The lesson stays in the database, so it can still be seen in past lessons and in a dispute.
+export const cancelLesson = async (req, res) => {
+  const { learnerId, lessonId } = req;
+  if (req.body?.status !== 'Cancelled') {
+    return res.status(400).json({ message: 'status must be Cancelled.' });
+  }
+
+  try {
+    const learner = await readLearner(learnerId);
+    if (!learner) {
+      return res.status(404).json({ message: `No learner found with ID ${learnerId}.` });
+    }
+
+    // Another learner's lesson gets the same 404 as a lesson that does not exist.
+    const lesson = await readLearnerLesson(lessonId, learnerId);
+    if (!lesson) {
+      return res
+        .status(404)
+        .json({ message: `No lesson found with ID ${lessonId} for learner ${learnerId}.` });
+    }
+    if (lesson.LessonStatus === 'Cancelled') {
+      return res.status(409).json({ message: 'This lesson has already been cancelled.' });
+    }
+    if (lesson.LessonStatus !== 'Confirmed' && lesson.LessonStatus !== 'Rescheduled') {
+      return res.status(409).json({
+        message: `This lesson is ${lesson.LessonStatus.toLowerCase()}, so it cannot be cancelled.`,
+      });
+    }
+    if (lesson.LessonStartTime <= new Date()) {
+      return res
+        .status(409)
+        .json({ message: 'This lesson has already started, so it cannot be cancelled.' });
+    }
+
+    // The UPDATE checks the status and time again, in case the lesson changed since it was read.
+    if (!(await cancelUpcomingLesson(lessonId, learnerId))) {
+      return res.status(409).json({ message: 'This lesson can no longer be cancelled.' });
+    }
+
+    const record = await readLesson(lessonId);
+    return res.status(200).json(conformLesson(record, learner.UserTimeZone));
+  } catch (error) {
+    console.error(error);
+    return res
+      .status(500)
+      .json({ message: 'Could not cancel the lesson. Please try again later.' });
   }
 };
